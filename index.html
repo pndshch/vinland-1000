@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ヴィンランド 1000 — Vinland Voyage</title>
+<meta name="description" content="西暦1000年、ヴァイキングのレイフ・エリクソンがグリーンランドから西へ航海し、未知の大陸ヴィンランドを発見した伝説の航海を体験せよ。">
+<meta property="og:title" content="ヴィンランド 1000 — Vinland Voyage">
+<meta property="og:description" content="北大西洋を横断し、氷山と嵐を越え、新大陸ヴィンランドを目指す航海アクションゲーム。">
+<meta property="og:type" content="website">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;overflow:hidden;font-family:'Hiragino Sans','Helvetica Neue',Arial,sans-serif}
+body{background:#0a1628;color:#e0ddd5}
+button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+canvas{display:block;width:100%;height:100%;position:absolute;top:0;left:0}
+
+#overlay{position:absolute;top:0;left:0;right:0;bottom:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,24,.94);transition:opacity .5s;padding:20px;text-align:center;overflow-y:auto}
+#overlay.hide{opacity:0;pointer-events:none}
+.ov-year{font-size:14px;color:#6b8fb5;letter-spacing:4px;margin-bottom:6px}
+.ov-title{font-size:28px;font-weight:800;letter-spacing:2px;background:linear-gradient(135deg,#4fc3f7,#81d4fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:4px}
+.ov-sub{font-size:15px;color:#aac;margin-bottom:18px;line-height:1.6;max-width:380px}
+.ov-fact{font-size:12px;color:#7a8a9a;line-height:1.7;max-width:340px;margin-bottom:18px;border-left:2px solid #4fc3f744;padding-left:10px;text-align:left}
+.ov-btn{padding:14px 36px;background:linear-gradient(135deg,#1565c0,#4fc3f7);color:#fff;font-size:16px;font-weight:700;border-radius:12px;letter-spacing:1px;box-shadow:0 4px 20px rgba(79,195,247,.25);transition:transform .1s}
+.ov-btn:active{transform:scale(.95)}
+
+#hud{position:absolute;top:0;left:0;right:0;z-index:50;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:#aaa;pointer-events:none;opacity:0;transition:opacity .3s}
+#hud.on{opacity:1}
+.hud-left{display:flex;flex-direction:column;gap:3px}
+.hud-dist{color:#4fc3f7;font-size:13px}
+.hud-supply{color:#ffb74d}
+.hud-crew{color:#a5d6a7}
+.hud-right{text-align:right;display:flex;flex-direction:column;gap:3px}
+.hud-phase{color:#81d4fa;font-size:11px;letter-spacing:1px}
+.hud-wind{color:#ce93d8}
+
+#phase-banner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:80;font-size:24px;font-weight:800;color:#4fc3f7;text-shadow:0 0 30px rgba(79,195,247,.5);opacity:0;pointer-events:none;letter-spacing:2px;white-space:nowrap;text-align:center}
+
+#score-panel{position:absolute;top:0;left:0;right:0;bottom:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,24,.96);padding:20px;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s;overflow-y:auto}
+#score-panel.on{opacity:1;pointer-events:auto}
+.sc-title{font-size:24px;font-weight:800;color:#4fc3f7;margin-bottom:12px;letter-spacing:2px}
+.sc-line{font-size:14px;color:#bbb;margin:4px 0;line-height:1.6}
+.sc-total{font-size:32px;font-weight:800;color:#fff;margin:14px 0}
+.sc-facts{font-size:11px;color:#7a8a9a;line-height:1.8;max-width:340px;margin:12px auto;border-left:2px solid #1565c044;padding-left:10px;text-align:left}
+.sc-btn{margin-top:14px}
+
+#lang-btn{position:absolute;top:8px;right:8px;z-index:200;font-size:11px;padding:4px 8px;background:rgba(255,255,255,.1);border-radius:4px;color:#888;cursor:pointer}
+
+#touch-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:60;font-size:12px;color:rgba(255,255,255,.4);pointer-events:none;opacity:0;transition:opacity .5s}
+#touch-hint.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="gc"></canvas>
+<div id="hud">
+  <div class="hud-left">
+    <span class="hud-dist" id="hud-dist"></span>
+    <span class="hud-supply" id="hud-supply"></span>
+    <span class="hud-crew" id="hud-crew"></span>
+  </div>
+  <div class="hud-right">
+    <span class="hud-phase" id="hud-phase"></span>
+    <span class="hud-wind" id="hud-wind"></span>
+  </div>
+</div>
+<div id="phase-banner"></div>
+<div id="overlay">
+  <div class="ov-year">c. 1000 AD</div>
+  <div class="ov-title" id="ov-title">ヴィンランドへの航海</div>
+  <div class="ov-sub" id="ov-sub">ヴァイキングのレイフ・エリクソンは<br>グリーンランドから西へ船を進め、<br>コロンブスより500年早く新大陸に到達した。</div>
+  <div class="ov-fact" id="ov-fact">
+    北欧のサガによれば、ビャルニ・ヘリュルフソンが偶然<br>
+    西方の陸地を目撃。その話を聞いたレイフは<br>
+    35人の乗組員と共に航海に出発。<br>
+    彼らが到達した「ヴィンランド」は<br>
+    現在のカナダ・ニューファンドランド島と考えられている。
+  </div>
+  <button class="ov-btn" id="ov-btn" onclick="startGame()">⛵ 出航する</button>
+</div>
+<div id="score-panel">
+  <div class="sc-title" id="sc-title"></div>
+  <div class="sc-line" id="sc-dist"></div>
+  <div class="sc-line" id="sc-supplies"></div>
+  <div class="sc-line" id="sc-crew-end"></div>
+  <div class="sc-total" id="sc-total"></div>
+  <div class="sc-facts" id="sc-facts"></div>
+  <button class="ov-btn sc-btn" onclick="restart()">もう一度</button>
+</div>
+<button id="lang-btn" onclick="toggleLang()">EN</button>
+<div id="touch-hint"></div>
+
+<script>
+"use strict";
+
+const I = {
+  ja: {
+    title: 'ヴィンランドへの航海',
+    sub: 'ヴァイキングのレイフ・エリクソンは\nグリーンランドから西へ船を進め、\nコロンブスより500年早く新大陸に到達した。',
+    fact: '北欧のサガによれば、ビャルニ・ヘリュルフソンが偶然西方の陸地を目撃。その話を聞いたレイフは35人の乗組員と共に航海に出発。彼らが到達した「ヴィンランド」は現在のカナダ・ニューファンドランド島と考えられている。',
+    start: '⛵ 出航する',
+    p1name: '第1章: グリーンランド沿岸',
+    p2name: '第2章: 北大西洋横断',
+    p3name: '第3章: ヴィンランド発見',
+    p1hud: 'グリーンランド沿岸',
+    p2hud: '北大西洋',
+    p3hud: 'ヴィンランド接近',
+    dist: '航行距離',
+    km: 'km',
+    supply: '食料',
+    crew: '乗組員',
+    wind: '風',
+    windN: '北風', windS: '南風', windE: '東風(逆風)', windW: '西風(追い風)', windCalm: '凪',
+    hint: '↑↓で操船 / タップで方向転換',
+    scoreTitle: 'ヴィンランド到達！',
+    failTitle: '航海失敗…',
+    scoreDist: '総航行距離',
+    scoreSupply: '残り食料',
+    scoreCrew: '生存乗組員',
+    scoreTotal: 'スコア',
+    facts: '史実: レイフ一行はヴィンランド（ぶどうの地）と名付けた。\n考古学的にはランス・オ・メドー遺跡（1960年発見）が\nヴァイキングの北米定住の唯一の確認遺跡。\nこの発見はコロンブスより約500年早い。',
+    failFacts: '北大西洋は厳しい海域だった。\n氷山、嵐、食料不足が航海者を脅かした。\nしかしヴァイキングは優れた造船技術と\n天体航法で乗り越えた。',
+    retry: 'もう一度',
+    birdAlert: '🐦 鳥の群れ — 陸地が近い！',
+    stormAlert: '⚡ 嵐だ！',
+    iceAlert: '🧊 氷山海域！',
+  },
+  en: {
+    title: 'Voyage to Vinland',
+    sub: 'Viking explorer Leif Erikson sailed west\nfrom Greenland and reached the New World\n500 years before Columbus.',
+    fact: "According to Norse sagas, Bjarni Herjólfsson accidentally sighted land to the west. Inspired by his tale, Leif set sail with 35 crew members. The 'Vinland' they reached is believed to be modern-day Newfoundland, Canada.",
+    start: '⛵ Set Sail',
+    p1name: 'Ch.1: Greenland Coast',
+    p2name: 'Ch.2: North Atlantic Crossing',
+    p3name: 'Ch.3: Vinland Ahead!',
+    p1hud: 'Greenland Coast',
+    p2hud: 'North Atlantic',
+    p3hud: 'Approaching Vinland',
+    dist: 'Distance',
+    km: 'km',
+    supply: 'Supplies',
+    crew: 'Crew',
+    wind: 'Wind',
+    windN: 'North', windS: 'South', windE: 'East (headwind)', windW: 'West (tailwind)', windCalm: 'Calm',
+    hint: '↑↓ to steer / Tap to change direction',
+    scoreTitle: 'Vinland Reached!',
+    failTitle: 'Voyage Failed...',
+    scoreDist: 'Total distance',
+    scoreSupply: 'Remaining supplies',
+    scoreCrew: 'Surviving crew',
+    scoreTotal: 'Score',
+    facts: "Historical: Leif named it 'Vinland' (land of grapes/wine).\nL'Anse aux Meadows (discovered 1960) in Newfoundland\nis the only confirmed Norse settlement in North America.\nThis predates Columbus by ~500 years.",
+    failFacts: 'The North Atlantic was treacherous.\nIcebergs, storms, and food shortage threatened sailors.\nYet Vikings overcame these with superior shipbuilding\nand celestial navigation skills.',
+    retry: 'Try Again',
+    birdAlert: '🐦 Birds spotted — land is near!',
+    stormAlert: '⚡ Storm!',
+    iceAlert: '🧊 Iceberg field!',
+  }
+};
+let lang = 'ja';
+function T(k){ return I[lang][k] || I.ja[k] || k; }
+
+function toggleLang(){
+  lang = lang === 'ja' ? 'en' : 'ja';
+  document.getElementById('lang-btn').textContent = lang === 'ja' ? 'EN' : 'JA';
+  if(!gameRunning) updateOverlay();
+}
+function updateOverlay(){
+  document.getElementById('ov-title').textContent = T('title');
+  document.getElementById('ov-sub').innerHTML = T('sub').replace(/\n/g,'<br>');
+  document.getElementById('ov-fact').innerHTML = T('fact').replace(/\n/g,'<br>');
+  document.getElementById('ov-btn').textContent = T('start');
+}
+
+const C = document.getElementById('gc');
+const ctx = C.getContext('2d');
+let W, H;
+function resize(){
+  W = C.width = window.innerWidth;
+  H = C.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+let gameRunning = false;
+let animId = null;
+
+// Game state
+let ship = { x: 0, y: 0, vy: 0, speed: 0 };
+let distance = 0;
+const TOTAL_DISTANCE = 3000; // km (roughly Greenland to Newfoundland)
+let supplies = 100;
+let crew = 35;
+let phase = 1;
+let wind = 'W'; // W=tailwind, E=headwind, N, S, calm
+let windTimer = 0;
+let obstacles = [];
+let particles = [];
+let waves = [];
+let stars = [];
+let birds = [];
+let alerts = [];
+let gameOver = false;
+let won = false;
+let stormActive = false;
+let stormTimer = 0;
+let shakeX = 0, shakeY = 0;
+let baseSpeed = 2;
+let landVisible = false;
+let lastTime = 0;
+let dt = 0;
+
+function initStars(){
+  stars = [];
+  for(let i = 0; i < 80; i++){
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H * 0.35,
+      r: Math.random() * 1.2 + 0.3,
+      twinkle: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function initWaves(){
+  waves = [];
+  for(let i = 0; i < 6; i++){
+    waves.push({
+      y: H * 0.4 + i * (H * 0.12),
+      amp: 3 + i * 2,
+      freq: 0.01 + i * 0.003,
+      speed: 0.3 + i * 0.15,
+      alpha: 0.15 - i * 0.02,
+      offset: Math.random() * 100
+    });
+  }
+}
+
+function spawnObstacle(){
+  const type = phase === 1 ? 'ice_small' :
+               phase === 2 ? (Math.random() < 0.4 ? 'ice_big' : 'ice_small') :
+               (Math.random() < 0.3 ? 'rock' : 'ice_small');
+  const size = type === 'ice_big' ? 40 + Math.random() * 30 :
+               type === 'rock' ? 30 + Math.random() * 20 :
+               20 + Math.random() * 15;
+  obstacles.push({
+    x: W + 50,
+    y: H * 0.4 + Math.random() * (H * 0.5),
+    w: size,
+    h: size * 0.8,
+    type: type,
+    vy: (Math.random() - 0.5) * 0.3
+  });
+}
+
+function spawnSupplyItem(){
+  obstacles.push({
+    x: W + 30,
+    y: H * 0.4 + Math.random() * (H * 0.45),
+    w: 20,
+    h: 20,
+    type: 'fish',
+    vy: (Math.random() - 0.5) * 0.2
+  });
+}
+
+function spawnBird(){
+  birds.push({
+    x: W + 20,
+    y: H * 0.15 + Math.random() * H * 0.2,
+    vx: -(2 + Math.random() * 2),
+    wingPhase: Math.random() * Math.PI * 2
+  });
+}
+
+function changeWind(){
+  const winds = ['W','W','W','N','S','E','calm'];
+  if(phase === 2) winds.push('E','E');
+  wind = winds[Math.floor(Math.random() * winds.length)];
+  windTimer = 300 + Math.random() * 400;
+}
+
+function showAlert(text){
+  alerts.push({ text, timer: 120, alpha: 1 });
+}
+
+function showPhaseBanner(text){
+  const el = document.getElementById('phase-banner');
+  el.textContent = text;
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+function startGame(){
+  document.getElementById('overlay').classList.add('hide');
+  document.getElementById('hud').classList.add('on');
+  document.getElementById('touch-hint').classList.add('on');
+  document.getElementById('touch-hint').textContent = T('hint');
+  setTimeout(() => { document.getElementById('touch-hint').classList.remove('on'); }, 4000);
+
+  gameRunning = true;
+  gameOver = false;
+  won = false;
+  distance = 0;
+  supplies = 100;
+  crew = 35;
+  phase = 1;
+  obstacles = [];
+  particles = [];
+  birds = [];
+  alerts = [];
+  stormActive = false;
+  stormTimer = 0;
+  landVisible = false;
+  baseSpeed = 2;
+  ship.x = W * 0.15;
+  ship.y = H * 0.6;
+  ship.vy = 0;
+  ship.speed = baseSpeed;
+
+  initStars();
+  initWaves();
+  changeWind();
+  showPhaseBanner(T('p1name'));
+  updateHUD();
+
+  lastTime = performance.now();
+  if(animId) cancelAnimationFrame(animId);
+  loop();
+}
+
+function restart(){
+  document.getElementById('score-panel').classList.remove('on');
+  startGame();
+}
+
+// Input
+let inputUp = false, inputDown = false;
+let touchY = null;
+
+document.addEventListener('keydown', e => {
+  if(e.key === 'ArrowUp' || e.key === 'w') inputUp = true;
+  if(e.key === 'ArrowDown' || e.key === 's') inputDown = true;
+});
+document.addEventListener('keyup', e => {
+  if(e.key === 'ArrowUp' || e.key === 'w') inputUp = false;
+  if(e.key === 'ArrowDown' || e.key === 's') inputDown = false;
+});
+
+C.addEventListener('touchstart', e => {
+  e.preventDefault();
+  touchY = e.touches[0].clientY;
+});
+C.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const newY = e.touches[0].clientY;
+  if(touchY !== null){
+    const diff = newY - touchY;
+    if(diff < -8) { inputUp = true; inputDown = false; }
+    else if(diff > 8) { inputDown = true; inputUp = false; }
+  }
+  touchY = newY;
+});
+C.addEventListener('touchend', () => {
+  inputUp = false;
+  inputDown = false;
+  touchY = null;
+});
+
+function updateHUD(){
+  const distKm = Math.floor(distance);
+  document.getElementById('hud-dist').textContent = `${T('dist')}: ${distKm} / ${TOTAL_DISTANCE} ${T('km')}`;
+  document.getElementById('hud-supply').textContent = `${T('supply')}: ${Math.ceil(supplies)}%`;
+  document.getElementById('hud-crew').textContent = `${T('crew')}: ${crew}/35`;
+  document.getElementById('hud-phase').textContent = phase === 1 ? T('p1hud') : phase === 2 ? T('p2hud') : T('p3hud');
+  const wKey = wind === 'W' ? 'windW' : wind === 'E' ? 'windE' : wind === 'N' ? 'windN' : wind === 'S' ? 'windS' : 'windCalm';
+  document.getElementById('hud-wind').textContent = `${T('wind')}: ${T(wKey)}`;
+}
+
+function update(){
+  const now = performance.now();
+  dt = Math.min((now - lastTime) / 16.67, 3);
+  lastTime = now;
+
+  // Wind effect on speed
+  let speedMod = 1;
+  if(wind === 'W') speedMod = 1.4;
+  else if(wind === 'E') speedMod = 0.5;
+  else if(wind === 'N' || wind === 'S') speedMod = 0.9;
+  else speedMod = 0.7;
+
+  ship.speed = baseSpeed * speedMod * dt;
+
+  // Phase progression
+  const progress = distance / TOTAL_DISTANCE;
+  if(progress >= 0.33 && phase === 1){
+    phase = 2;
+    showPhaseBanner(T('p2name'));
+    showAlert(T('iceAlert'));
+    baseSpeed = 2.5;
+  } else if(progress >= 0.75 && phase === 2){
+    phase = 3;
+    showPhaseBanner(T('p3name'));
+    showAlert(T('birdAlert'));
+    baseSpeed = 2.2;
+  }
+
+  // Distance
+  distance += ship.speed * 1.5;
+
+  // Supplies drain
+  supplies -= 0.012 * dt;
+  if(stormActive) supplies -= 0.008 * dt;
+  if(supplies <= 0){
+    supplies = 0;
+    crew -= dt * 0.02;
+  }
+  if(crew <= 0){
+    crew = 0;
+    endGame(false);
+    return;
+  }
+
+  // Ship vertical movement
+  const steerForce = 0.35 * dt;
+  if(inputUp) ship.vy -= steerForce;
+  if(inputDown) ship.vy += steerForce;
+
+  // Wind push
+  if(wind === 'N') ship.vy += 0.1 * dt;
+  if(wind === 'S') ship.vy -= 0.1 * dt;
+
+  ship.vy *= 0.94;
+  ship.y += ship.vy;
+
+  // Bounds
+  const minY = H * 0.42;
+  const maxY = H * 0.88;
+  if(ship.y < minY){ ship.y = minY; ship.vy = 0; }
+  if(ship.y > maxY){ ship.y = maxY; ship.vy = 0; }
+
+  // Wind timer
+  windTimer -= dt;
+  if(windTimer <= 0) changeWind();
+
+  // Storm logic
+  if(!stormActive && phase >= 2 && Math.random() < 0.001 * dt){
+    stormActive = true;
+    stormTimer = 200 + Math.random() * 200;
+    showAlert(T('stormAlert'));
+  }
+  if(stormActive){
+    stormTimer -= dt;
+    shakeX = (Math.random() - 0.5) * 4;
+    shakeY = (Math.random() - 0.5) * 3;
+    if(stormTimer <= 0){
+      stormActive = false;
+      shakeX = 0;
+      shakeY = 0;
+    }
+  }
+
+  // Spawn obstacles
+  const spawnRate = phase === 1 ? 0.012 : phase === 2 ? 0.025 : 0.018;
+  if(Math.random() < spawnRate * dt) spawnObstacle();
+  if(Math.random() < 0.005 * dt) spawnSupplyItem();
+  if(phase === 3 && Math.random() < 0.02 * dt) spawnBird();
+
+  // Update obstacles
+  const scrollSpeed = ship.speed * 2.5;
+  for(let i = obstacles.length - 1; i >= 0; i--){
+    const o = obstacles[i];
+    o.x -= scrollSpeed;
+    o.y += o.vy * dt;
+    if(o.x < -60){
+      obstacles.splice(i, 1);
+      continue;
+    }
+
+    // Collision with ship
+    const sx = ship.x, sy = ship.y;
+    const shipW = 50, shipH = 20;
+    if(o.x < sx + shipW && o.x + o.w > sx - 10 &&
+       o.y < sy + shipH/2 && o.y + o.h > sy - shipH/2){
+      if(o.type === 'fish'){
+        supplies = Math.min(100, supplies + 8);
+        particles.push(...burstParticles(o.x, o.y, '#ffb74d', 5));
+        obstacles.splice(i, 1);
+      } else {
+        // Hit obstacle
+        crew = Math.max(0, crew - (o.type === 'ice_big' ? 3 : 2));
+        supplies = Math.max(0, supplies - 5);
+        particles.push(...burstParticles(o.x, o.y, '#fff', 8));
+        obstacles.splice(i, 1);
+        shakeX = (Math.random() - 0.5) * 8;
+        shakeY = (Math.random() - 0.5) * 6;
+        setTimeout(() => { if(!stormActive){ shakeX = 0; shakeY = 0; }}, 200);
+        if(crew <= 0) { endGame(false); return; }
+      }
+    }
+  }
+
+  // Birds
+  for(let i = birds.length - 1; i >= 0; i--){
+    birds[i].x += birds[i].vx * dt;
+    birds[i].wingPhase += 0.15 * dt;
+    if(birds[i].x < -30) birds.splice(i, 1);
+  }
+
+  // Particles
+  for(let i = particles.length - 1; i >= 0; i--){
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if(p.life <= 0) particles.splice(i, 1);
+  }
+
+  // Alerts
+  for(let i = alerts.length - 1; i >= 0; i--){
+    alerts[i].timer -= dt;
+    if(alerts[i].timer < 30) alerts[i].alpha = alerts[i].timer / 30;
+    if(alerts[i].timer <= 0) alerts.splice(i, 1);
+  }
+
+  // Win condition
+  if(distance >= TOTAL_DISTANCE){
+    endGame(true);
+    return;
+  }
+
+  // Land appears in phase 3
+  if(phase === 3 && progress > 0.9) landVisible = true;
+
+  updateHUD();
+}
+
+function burstParticles(x, y, color, count){
+  const ps = [];
+  for(let i = 0; i < count; i++){
+    ps.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 4,
+      vy: (Math.random() - 0.5) * 4,
+      life: 30 + Math.random() * 20,
+      color,
+      r: 2 + Math.random() * 2
+    });
+  }
+  return ps;
+}
+
+function endGame(success){
+  gameOver = true;
+  won = success;
+  gameRunning = false;
+  document.getElementById('hud').classList.remove('on');
+
+  const panel = document.getElementById('score-panel');
+  document.getElementById('sc-title').textContent = success ? T('scoreTitle') : T('failTitle');
+  document.getElementById('sc-dist').textContent = `${T('scoreDist')}: ${Math.floor(distance)} ${T('km')}`;
+  document.getElementById('sc-supplies').textContent = `${T('scoreSupply')}: ${Math.ceil(supplies)}%`;
+  document.getElementById('sc-crew-end').textContent = `${T('scoreCrew')}: ${Math.floor(crew)}/35`;
+
+  const score = success ?
+    Math.floor(distance + supplies * 10 + crew * 50) :
+    Math.floor(distance * 0.5 + crew * 20);
+  document.getElementById('sc-total').textContent = `${T('scoreTotal')}: ${score}`;
+  document.getElementById('sc-facts').innerHTML = (success ? T('facts') : T('failFacts')).replace(/\n/g,'<br>');
+
+  setTimeout(() => panel.classList.add('on'), 800);
+}
+
+function draw(){
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+
+  // Sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.4);
+  if(stormActive){
+    skyGrad.addColorStop(0, '#0a0a14');
+    skyGrad.addColorStop(1, '#1a1a2a');
+  } else {
+    skyGrad.addColorStop(0, '#0a1628');
+    skyGrad.addColorStop(1, '#162040');
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H * 0.4);
+
+  // Stars (only if no storm)
+  if(!stormActive){
+    for(const s of stars){
+      s.twinkle += 0.02 * dt;
+      const alpha = 0.4 + Math.sin(s.twinkle) * 0.3;
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Aurora (phase 1)
+  if(phase === 1 && !stormActive){
+    ctx.globalAlpha = 0.15;
+    const aGrad = ctx.createLinearGradient(0, H*0.05, 0, H*0.25);
+    aGrad.addColorStop(0, '#00ff88');
+    aGrad.addColorStop(0.5, '#00ccaa');
+    aGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = aGrad;
+    ctx.fillRect(0, H*0.05, W, H*0.2);
+    ctx.globalAlpha = 1;
+  }
+
+  // Lightning in storm
+  if(stormActive && Math.random() < 0.03){
+    ctx.fillStyle = 'rgba(200,200,255,0.15)';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Ocean
+  const oceanGrad = ctx.createLinearGradient(0, H * 0.4, 0, H);
+  if(stormActive){
+    oceanGrad.addColorStop(0, '#0a1a2a');
+    oceanGrad.addColorStop(1, '#050d14');
+  } else {
+    oceanGrad.addColorStop(0, '#0d2847');
+    oceanGrad.addColorStop(1, '#061428');
+  }
+  ctx.fillStyle = oceanGrad;
+  ctx.fillRect(0, H * 0.4, W, H * 0.6);
+
+  // Waves
+  const time = performance.now() * 0.001;
+  for(const w of waves){
+    ctx.beginPath();
+    ctx.moveTo(0, w.y);
+    for(let x = 0; x <= W; x += 8){
+      const wy = w.y + Math.sin(x * w.freq + time * w.speed + w.offset) * w.amp;
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(20,60,100,${w.alpha})`;
+    ctx.fill();
+  }
+
+  // Land (phase 3)
+  if(landVisible){
+    const landAlpha = Math.min(1, (distance / TOTAL_DISTANCE - 0.9) * 10);
+    ctx.globalAlpha = landAlpha;
+    ctx.fillStyle = '#1a3a1a';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.7, H * 0.42);
+    ctx.quadraticCurveTo(W * 0.8, H * 0.3, W * 0.85, H * 0.35);
+    ctx.quadraticCurveTo(W * 0.9, H * 0.28, W * 0.95, H * 0.33);
+    ctx.lineTo(W + 10, H * 0.33);
+    ctx.lineTo(W + 10, H * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    // Trees
+    ctx.fillStyle = '#0d4a0d';
+    for(let i = 0; i < 8; i++){
+      const tx = W * 0.72 + i * 35;
+      const ty = H * 0.32 + Math.sin(i * 1.5) * 8;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - 8, ty + 18);
+      ctx.lineTo(tx + 8, ty + 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Obstacles
+  for(const o of obstacles){
+    if(o.type === 'fish'){
+      ctx.fillStyle = '#ffb74d';
+      ctx.beginPath();
+      ctx.ellipse(o.x + o.w/2, o.y + o.h/2, o.w/2, o.h/3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff8f00';
+      ctx.beginPath();
+      ctx.moveTo(o.x + o.w, o.y + o.h/2);
+      ctx.lineTo(o.x + o.w + 8, o.y + o.h/2 - 6);
+      ctx.lineTo(o.x + o.w + 8, o.y + o.h/2 + 6);
+      ctx.closePath();
+      ctx.fill();
+    } else if(o.type === 'rock'){
+      ctx.fillStyle = '#4a4a4a';
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + o.h);
+      ctx.lineTo(o.x + o.w * 0.3, o.y);
+      ctx.lineTo(o.x + o.w * 0.7, o.y + o.h * 0.1);
+      ctx.lineTo(o.x + o.w, o.y + o.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#5a5a5a';
+      ctx.beginPath();
+      ctx.moveTo(o.x + o.w * 0.3, o.y);
+      ctx.lineTo(o.x + o.w * 0.5, o.y + o.h * 0.4);
+      ctx.lineTo(o.x + o.w * 0.7, o.y + o.h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Iceberg
+      const big = o.type === 'ice_big';
+      ctx.fillStyle = big ? '#b3e5fc' : '#e1f5fe';
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + o.h);
+      ctx.lineTo(o.x + o.w * 0.2, o.y + o.h * 0.2);
+      ctx.lineTo(o.x + o.w * 0.5, o.y);
+      ctx.lineTo(o.x + o.w * 0.8, o.y + o.h * 0.15);
+      ctx.lineTo(o.x + o.w, o.y + o.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#81d4fa';
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + o.h);
+      ctx.lineTo(o.x - o.w * 0.1, o.y + o.h + o.h * 0.4);
+      ctx.lineTo(o.x + o.w + o.w * 0.1, o.y + o.h + o.h * 0.4);
+      ctx.lineTo(o.x + o.w, o.y + o.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Birds
+  for(const b of birds){
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 1.5;
+    const wing = Math.sin(b.wingPhase) * 5;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 6, b.y + wing);
+    ctx.quadraticCurveTo(b.x, b.y - wing, b.x + 6, b.y + wing);
+    ctx.stroke();
+  }
+
+  // Ship
+  drawShip(ship.x, ship.y);
+
+  // Wake trail
+  ctx.globalAlpha = 0.3;
+  ctx.strokeStyle = '#4fc3f7';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ship.x - 15, ship.y + 8);
+  ctx.quadraticCurveTo(ship.x - 40, ship.y + 10 + Math.sin(time * 3) * 2, ship.x - 70, ship.y + 8);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Particles
+  for(const p of particles){
+    ctx.globalAlpha = p.life / 50;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Alerts
+  for(const a of alerts){
+    ctx.globalAlpha = a.alpha;
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(a.text, W / 2, H * 0.2);
+  }
+  ctx.globalAlpha = 1;
+
+  // Distance bar
+  const barW = W * 0.6;
+  const barX = (W - barW) / 2;
+  const barY = H - 24;
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.fillRect(barX, barY, barW, 6);
+  const prog = Math.min(1, distance / TOTAL_DISTANCE);
+  const progGrad = ctx.createLinearGradient(barX, 0, barX + barW * prog, 0);
+  progGrad.addColorStop(0, '#1565c0');
+  progGrad.addColorStop(1, '#4fc3f7');
+  ctx.fillStyle = progGrad;
+  ctx.fillRect(barX, barY, barW * prog, 6);
+  // Ship icon on bar
+  ctx.fillStyle = '#fff';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('⛵', barX + barW * prog, barY - 4);
+  // Labels
+  ctx.fillStyle = '#666';
+  ctx.font = '9px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Greenland', barX, barY + 16);
+  ctx.textAlign = 'right';
+  ctx.fillText('Vinland', barX + barW, barY + 16);
+
+  ctx.restore();
+}
+
+function drawShip(x, y){
+  const time = performance.now() * 0.001;
+  const bob = Math.sin(time * 2) * 2;
+  const tilt = Math.sin(time * 1.5) * 0.03;
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(tilt);
+
+  // Hull
+  ctx.fillStyle = '#5d3a1a';
+  ctx.beginPath();
+  ctx.moveTo(-25, 0);
+  ctx.quadraticCurveTo(-20, 10, 0, 12);
+  ctx.quadraticCurveTo(20, 10, 30, 0);
+  ctx.quadraticCurveTo(32, -2, 35, -4);
+  ctx.lineTo(30, -2);
+  ctx.quadraticCurveTo(15, -8, 0, -8);
+  ctx.quadraticCurveTo(-15, -8, -25, -2);
+  ctx.lineTo(-28, -4);
+  ctx.quadraticCurveTo(-26, -2, -25, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Hull stripes
+  ctx.strokeStyle = '#4a2d14';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-20, 2);
+  ctx.quadraticCurveTo(0, 6, 25, 2);
+  ctx.stroke();
+
+  // Mast
+  ctx.fillStyle = '#3a2510';
+  ctx.fillRect(-2, -40, 3, 35);
+
+  // Sail
+  const sailBillow = wind === 'W' ? 8 : wind === 'E' ? -3 : 4;
+  ctx.fillStyle = '#c8b8a0';
+  ctx.beginPath();
+  ctx.moveTo(0, -38);
+  ctx.quadraticCurveTo(sailBillow + Math.sin(time) * 2, -25, sailBillow * 0.8, -8);
+  ctx.lineTo(-1, -8);
+  ctx.lineTo(-1, -38);
+  ctx.closePath();
+  ctx.fill();
+  // Sail stripes
+  ctx.strokeStyle = '#8b0000';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-1, -30);
+  ctx.quadraticCurveTo(sailBillow * 0.7, -25, sailBillow * 0.6, -20);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-1, -20);
+  ctx.quadraticCurveTo(sailBillow * 0.5, -16, sailBillow * 0.4, -12);
+  ctx.stroke();
+
+  // Dragon head (bow)
+  ctx.fillStyle = '#8b4513';
+  ctx.beginPath();
+  ctx.moveTo(32, -4);
+  ctx.quadraticCurveTo(38, -10, 40, -16);
+  ctx.quadraticCurveTo(38, -14, 36, -10);
+  ctx.quadraticCurveTo(34, -6, 32, -2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tail (stern)
+  ctx.beginPath();
+  ctx.moveTo(-26, -4);
+  ctx.quadraticCurveTo(-30, -10, -28, -18);
+  ctx.quadraticCurveTo(-27, -14, -26, -8);
+  ctx.closePath();
+  ctx.fill();
+
+  // Shield row
+  const shieldColors = ['#8b0000', '#ffd700', '#8b0000', '#ffd700', '#8b0000'];
+  for(let i = 0; i < 5; i++){
+    ctx.fillStyle = shieldColors[i];
+    ctx.beginPath();
+    ctx.arc(-12 + i * 8, -2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function loop(){
+  if(!gameRunning && !gameOver) return;
+  if(!gameOver){
+    update();
+  }
+  draw();
+  animId = requestAnimationFrame(loop);
+}
+
+// Initial render
+draw();
+</script>
+</body>
+</html>
